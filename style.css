@@ -1,0 +1,19 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;padding:28px 14px;background:#090718;color:#f7f5ff;font-family:Arial,"Noto Sans Bengali",sans-serif;display:flex;align-items:center;justify-content:center}
+.app-card{width:min(100%,640px);padding:34px 24px 28px;border:1px solid #3d4c68;border-radius:34px;background:linear-gradient(145deg,#211b36,#171329 65%,#1c1732);box-shadow:0 0 28px #00cdbb20}
+.brand{text-align:center}
+.brand h1{margin:0;font-size:clamp(26px,6vw,42px);font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#08d8e6,#16d99b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.emojis{font-size:34px;margin:10px 0 20px}
+.country{display:inline-block;padding:12px 22px;border:1px solid #55506e;border-radius:40px;background:#302b46;font-size:17px;color:#fff}
+.country b{color:#12dfae}
+.coins{margin:28px 0 32px;padding:24px 10px;border:2px solid #075b69;border-radius:30px;background:#111022;text-align:center;display:flex;flex-direction:column;gap:5px}
+.coins strong{font-size:clamp(54px,14vw,88px);line-height:1;color:#08e6bd;text-shadow:0 0 18px #00d8b788}
+.coins span{font-size:19px;letter-spacing:2px;color:#b8b5c5}
+.action{width:100%;border:0;border-radius:22px;padding:22px 12px;margin:0 0 17px;color:white;font-size:25px;font-weight:800;box-shadow:0 8px 22px #0005;cursor:pointer}
+.action:active{transform:scale(.99)}
+.watch{background:linear-gradient(100deg,#1686ee,#05c3e8)}
+.withdraw{background:linear-gradient(100deg,#13b99b,#21e875)}
+.rules{margin-top:8px;padding:18px 15px;border:2px dashed #a88a2c;border-radius:20px;background:#342b2c;color:#ffe16a;text-align:center;font-size:clamp(16px,4vw,21px);line-height:1.55}
+.notice{margin:16px 0 0;text-align:center;color:#aaa5bd;font-size:13px;min-height:18px}
+@media(max-width:380px){.app-card{padding:26px 16px 22px}.action{font-size:22px;padding:19px 10px}}
