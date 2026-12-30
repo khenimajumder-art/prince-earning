@@ -1,50 +1,23 @@
-
-const tg = window.Telegram?.WebApp;
-
-if (tg) {
-  tg.ready();
-  tg.expand();
-}
-
-const notice = document.getElementById("notice");
-const countryName = document.getElementById("countryName");
-
-window.geoip = function(data) {
-  if (data && data.country && data.country_code) {
-    const flag = data.country_code.toUpperCase().replace(
-      /[A-Z]/g,
-      letter => String.fromCodePoint(127397 + letter.charCodeAt(0))
-    );
-
-    countryName.textContent = `${flag} ${data.country}`;
-  } else {
-    countryName.textContent = "🌍 Unknown";
+document.getElementById("watchAd").addEventListener("click", async () => {
+  if (typeof window.show_12603045 !== "function") {
+    notice.textContent = "বিজ্ঞাপন এখনো প্রস্তুত হয়নি। আবার চেষ্টা করুন।";
+    return;
   }
-};
 
-const geoScript = document.createElement("script");
-geoScript.src = "https://get.geojs.io/v1/ip/geo.js";
-geoScript.async = true;
+  notice.textContent = "বিজ্ঞাপন লোড হচ্ছে...";
 
-geoScript.onerror = function() {
-  countryName.textContent = "🌍 Unknown";
-};
+  try {
+    const result = await window.show_12603045({
+      ymid: "watch_" + Date.now(),
+      requestVar: "watch_ad"
+    });
 
-document.head.appendChild(geoScript);
-
-setTimeout(() => {
-  if (countryName.textContent === "Detecting...") {
-    countryName.textContent = "🌍 Unknown";
+    if (result?.reward_event_type === "valued") {
+      notice.textContent = "বিজ্ঞাপন সম্পন্ন। রিওয়ার্ড যাচাই হচ্ছে।";
+    } else {
+      notice.textContent = "রিওয়ার্ড এখনো নিশ্চিত হয়নি।";
+    }
+  } catch (error) {
+    notice.textContent = "বিজ্ঞাপন দেখানো যায়নি। আবার চেষ্টা করুন।";
   }
-}, 10000);
-
-document.getElementById("watchAd").addEventListener("click", () => {
-  notice.textContent =
-    "বিজ্ঞাপন চালুর জন্য Monetag SDK ও নিরাপদ সার্ভার সংযোগ যুক্ত করতে হবে।";
 });
-
-document.getElementById("withdraw").addEventListener("click", () => {
-  notice.textContent = "Withdraw ফর্ম পরবর্তী ধাপে যুক্ত করা হবে।";
-});
-
-// Demo only: never award coins from frontend.
