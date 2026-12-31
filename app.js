@@ -1,6 +1,7 @@
 
 const tg = window.Telegram?.WebApp;
-
+console.log("Telegram WebApp:", window.Telegram?.WebApp);
+console.log("Telegram initData:", window.Telegram?.WebApp?.initData);
 const notice = document.getElementById("notice");
 const coinBalance = document.getElementById("coinBalance");
 
