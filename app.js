@@ -8,15 +8,19 @@ const watchButton = document.getElementById("watchAd");
 let currentUser = null;
 let isWatchingAd = false;
 
+// Telegram
 if (tg) {
   tg.ready();
   tg.expand();
 }
 
+// API HELPER
 async function apiRequest(url, body = {}) {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json"
+    },
     body: JSON.stringify({
       initData: tg?.initData || "",
       ...body
@@ -40,11 +44,12 @@ async function registerUser() {
   }
 
   try {
-    notice.textContent = "Loading account...";
+    notice.textContent = "Account loading...";
 
     const result = await apiRequest("/api/register");
 
     currentUser = result.user;
+
     await refreshBalance();
     await loadWithdrawHistory();
     await loadAdminRequests(true);
@@ -53,7 +58,7 @@ async function registerUser() {
 
   } catch (error) {
     console.error(error);
-    notice.textContent = "Account loading failed: " + error.message;
+    notice.textContent = "Account error: " + error.message;
   }
 }
 
@@ -61,6 +66,7 @@ async function registerUser() {
 async function refreshBalance() {
   try {
     const result = await apiRequest("/api/balance");
+
     coinBalance.textContent = result.coins;
 
     if (currentUser) {
@@ -68,6 +74,7 @@ async function refreshBalance() {
     }
 
     return Number(result.coins);
+
   } catch (error) {
     console.error(error);
     return null;
@@ -93,7 +100,8 @@ async function checkReward(previousCoins) {
     }
   }
 
-  notice.textContent = "Reward not received yet. Check balance later.";
+  notice.textContent =
+    "Reward not received yet. Check balance later.";
 }
 
 watchButton.addEventListener("click", async () => {
@@ -129,7 +137,21 @@ watchButton.addEventListener("click", async () => {
   }
 });
 
-// WITHDRAW REQUEST
+// WITHDRAW BUTTON SHOW / HIDE
+document.getElementById("withdraw").addEventListener("click", () => {
+  const section = document.getElementById("withdrawSection");
+
+  section.hidden = !section.hidden;
+
+  if (!section.hidden) {
+    document.getElementById("withdrawCoins").focus();
+
+    document.getElementById("withdrawNotice").textContent =
+      "Minimum withdrawal: 500 Coins.";
+  }
+});
+
+// SUBMIT WITHDRAW
 const submitWithdraw = document.getElementById("submitWithdraw");
 
 submitWithdraw.addEventListener("click", async () => {
@@ -172,13 +194,13 @@ submitWithdraw.addEventListener("click", async () => {
 
   try {
     const result = await apiRequest("/api/withdraw", {
-      coins,
-      method,
+      coins: coins,
+      method: method,
       payment_details: paymentDetails
     });
 
     output.textContent =
-      "Request submitted! ID: " + result.request_id;
+      "✅ Request submitted! ID: " + result.request_id;
 
     document.getElementById("paymentDetails").value = "";
 
@@ -228,7 +250,7 @@ async function loadWithdrawHistory() {
   }
 }
 
-// ADMIN
+// ADMIN PANEL
 const adminPanel = document.getElementById("adminPanel");
 const adminRequests = document.getElementById("adminRequests");
 const adminNotice = document.getElementById("adminNotice");
@@ -264,18 +286,22 @@ async function loadAdminRequests(quiet = false) {
 
       if (request.status === "pending") {
         const approve = document.createElement("button");
+
         approve.textContent = "APPROVE";
         approve.className = "action watch";
 
-        approve.onclick = () =>
+        approve.addEventListener("click", () => {
           processWithdrawal(request.id, "approved");
+        });
 
         const reject = document.createElement("button");
+
         reject.textContent = "REJECT";
         reject.className = "action withdraw";
 
-        reject.onclick = () =>
+        reject.addEventListener("click", () => {
           processWithdrawal(request.id, "rejected");
+        });
 
         card.appendChild(approve);
         card.appendChild(reject);
@@ -306,10 +332,11 @@ async function processWithdrawal(requestId, status) {
   try {
     await apiRequest("/api/admin/withdrawal/process", {
       request_id: requestId,
-      status
+      status: status
     });
 
-    adminNotice.textContent = "Request " + status + " successfully.";
+    adminNotice.textContent =
+      "Request " + status + " successfully.";
 
     await loadAdminRequests(true);
     await loadWithdrawHistory();
@@ -325,13 +352,5 @@ document.getElementById("loadAdmin").addEventListener("click", () => {
   loadAdminRequests();
 });
 
-// WITHDRAW BUTTON
-document.getElementById("withdraw").addEventListener("click", () => {
-  document.getElementById("withdrawCoins").focus();
-
-  document.getElementById("withdrawNotice").textContent =
-    "Minimum withdrawal: 500 Coins.";
-});
-
-// START
+// START APP
 registerUser();
