@@ -13,35 +13,26 @@ if (tg) {
   tg.expand();
 }
 
-// ==================================
-// HELPER
-// ==================================
-
 async function apiRequest(url, body = {}) {
   const response = await fetch(url, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      initData: tg.initData,
+      initData: tg?.initData || "",
       ...body
     })
   });
 
   const result = await response.json();
 
-  if (!response.ok || !result.success) {
+  if (!response.ok || result.success === false) {
     throw new Error(result.message || "Request failed");
   }
 
   return result;
 }
 
-// ==================================
-// REGISTER USER
-// ==================================
-
+// REGISTER
 async function registerUser() {
   if (!tg || !tg.initData) {
     notice.textContent = "Telegram থেকে অ্যাপটি খুলুন।";
@@ -49,91 +40,67 @@ async function registerUser() {
   }
 
   try {
-    notice.textContent = "অ্যাকাউন্ট লোড হচ্ছে...";
+    notice.textContent = "Loading account...";
 
     const result = await apiRequest("/api/register");
 
     currentUser = result.user;
-    coinBalance.textContent = currentUser.coins ?? 0;
-
-    notice.textContent =
-      "স্বাগতম " +
-      (currentUser.first_name || "User") +
-      "! আপনার অ্যাকাউন্ট প্রস্তুত।";
-
     await refreshBalance();
     await loadWithdrawHistory();
     await loadAdminRequests(true);
 
+    notice.textContent = "Welcome to PRINCE EARNING!";
+
   } catch (error) {
-    console.error("Registration error:", error);
-    notice.textContent = "অ্যাকাউন্ট লোড হয়নি। আবার চেষ্টা করুন।";
+    console.error(error);
+    notice.textContent = "Account loading failed: " + error.message;
   }
 }
 
-// ==================================
-// REFRESH BALANCE
-// ==================================
-
+// BALANCE
 async function refreshBalance() {
   try {
     const result = await apiRequest("/api/balance");
-
     coinBalance.textContent = result.coins;
 
     if (currentUser) {
       currentUser.coins = result.coins;
     }
 
-    return result.coins;
-
+    return Number(result.coins);
   } catch (error) {
-    console.error("Balance error:", error);
+    console.error(error);
     return null;
   }
 }
 
-// ==================================
 // WATCH ADS
-// ==================================
-
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function checkReward(previousCoins) {
-  notice.textContent = "রিওয়ার্ড যাচাই হচ্ছে...";
+  notice.textContent = "Reward checking...";
 
   for (let i = 0; i < 20; i++) {
     await wait(3000);
 
-    const newCoins = await refreshBalance();
+    const coins = await refreshBalance();
 
-    if (
-      newCoins !== null &&
-      newCoins > previousCoins
-    ) {
-      notice.textContent = "🎉 ১টি Coin যোগ হয়েছে!";
-      return true;
+    if (coins !== null && coins > previousCoins) {
+      notice.textContent = "🎉 Coin added successfully!";
+      return;
     }
   }
 
-  notice.textContent =
-    "রিওয়ার্ড এখনো আসেনি। কিছুক্ষণ পর Balance দেখুন।";
-
-  return false;
+  notice.textContent = "Reward not received yet. Check balance later.";
 }
 
 watchButton.addEventListener("click", async () => {
-  if (!currentUser) {
-    notice.textContent = "আগে অ্যাকাউন্ট তৈরি করুন।";
-    return;
-  }
-
-  if (isWatchingAd) return;
+  if (!currentUser || isWatchingAd) return;
 
   if (typeof window.show_12603045 !== "function") {
-    notice.textContent = "বিজ্ঞাপন এখনো প্রস্তুত হয়নি।";
+    notice.textContent = "Ad is not ready. Try again.";
     return;
   }
 
@@ -142,7 +109,7 @@ watchButton.addEventListener("click", async () => {
 
   const previousCoins = Number(currentUser.coins || 0);
 
-  notice.textContent = "বিজ্ঞাপন লোড হচ্ছে...";
+  notice.textContent = "Loading advertisement...";
 
   try {
     await window.show_12603045({
@@ -153,8 +120,8 @@ watchButton.addEventListener("click", async () => {
     await checkReward(previousCoins);
 
   } catch (error) {
-    console.error("Ad error:", error);
-    notice.textContent = "বিজ্ঞাপন দেখানো যায়নি।";
+    console.error(error);
+    notice.textContent = "Advertisement failed.";
 
   } finally {
     isWatchingAd = false;
@@ -162,18 +129,11 @@ watchButton.addEventListener("click", async () => {
   }
 });
 
-// ==================================
-// SUBMIT WITHDRAW
-// ==================================
-
+// WITHDRAW REQUEST
 const submitWithdraw = document.getElementById("submitWithdraw");
 
 submitWithdraw.addEventListener("click", async () => {
-  if (!currentUser) {
-    document.getElementById("withdrawNotice").textContent =
-      "আগে অ্যাকাউন্ট তৈরি করুন।";
-    return;
-  }
+  const output = document.getElementById("withdrawNotice");
 
   const coins = Number(
     document.getElementById("withdrawCoins").value
@@ -185,142 +145,103 @@ submitWithdraw.addEventListener("click", async () => {
   const paymentDetails =
     document.getElementById("paymentDetails").value.trim();
 
-  const withdrawNotice =
-    document.getElementById("withdrawNotice");
+  if (!currentUser) {
+    output.textContent = "Account not ready.";
+    return;
+  }
 
   if (!Number.isSafeInteger(coins) || coins < 500) {
-    withdrawNotice.textContent =
-      "সর্বনিম্ন Withdraw 500 Coins।";
+    output.textContent = "Minimum withdrawal is 500 Coins.";
     return;
   }
 
   if (coins > Number(currentUser.coins)) {
-    withdrawNotice.textContent =
-      "আপনার পর্যাপ্ত Coin নেই।";
+    output.textContent = "Insufficient coins.";
     return;
   }
 
   if (paymentDetails.length < 5) {
-    withdrawNotice.textContent =
-      "সঠিক Payment Number / ID দিন।";
+    output.textContent = "Enter valid payment details.";
     return;
   }
 
-  const confirmed = window.confirm(
-    coins + " Coins দিয়ে Withdraw Request করবেন?"
-  );
-
-  if (!confirmed) return;
+  if (!confirm("Submit withdrawal request?")) return;
 
   submitWithdraw.disabled = true;
-  withdrawNotice.textContent = "Request পাঠানো হচ্ছে...";
+  output.textContent = "Submitting request...";
 
   try {
     const result = await apiRequest("/api/withdraw", {
-      coins: coins,
-      method: method,
+      coins,
+      method,
       payment_details: paymentDetails
     });
+
+    output.textContent =
+      "Request submitted! ID: " + result.request_id;
+
+    document.getElementById("paymentDetails").value = "";
 
     await refreshBalance();
     await loadWithdrawHistory();
 
-    document.getElementById("paymentDetails").value = "";
-
-    withdrawNotice.textContent =
-      "✅ Withdraw Request সফল হয়েছে! Request ID: " +
-      result.request_id +
-      ". এখন Pending আছে।";
-
   } catch (error) {
-    withdrawNotice.textContent =
-      "❌ " + error.message;
+    output.textContent = "Error: " + error.message;
 
   } finally {
     submitWithdraw.disabled = false;
   }
 });
 
-// ==================================
 // WITHDRAW HISTORY
-// ==================================
-
 async function loadWithdrawHistory() {
   const history = document.getElementById("withdrawHistory");
 
   try {
-    const result = await apiRequest(
-      "/api/withdraw/history"
-    );
+    const result = await apiRequest("/api/withdraw/history");
 
     history.replaceChildren();
 
-    if (!result.requests.length) {
-      history.textContent = "এখনো কোনো Withdraw Request নেই।";
+    if (!result.requests || result.requests.length === 0) {
+      history.textContent = "No withdrawal history yet.";
       return;
     }
 
     result.requests.forEach(request => {
       const item = document.createElement("div");
+
       item.className = "history-item";
-
-      const methodNames = {
-        bkash: "bKash",
-        nagad: "Nagad",
-        binance_pay: "Binance Pay",
-        usdt_trc20: "USDT TRC20"
-      };
-
-      const statusNames = {
-        pending: "⏳ Pending",
-        approved: "✅ Approved",
-        rejected: "❌ Rejected"
-      };
-
-      const date = new Date(request.created_at);
 
       item.textContent =
         "Request #" + request.id +
         " | " + request.coins + " Coins" +
-        " | " + (methodNames[request.method] || request.method) +
-        " | " + (statusNames[request.status] || request.status) +
-        " | " + date.toLocaleString();
+        " | " + request.method +
+        " | " + request.status +
+        " | " + new Date(request.created_at).toLocaleString();
 
       history.appendChild(item);
     });
 
   } catch (error) {
-    history.textContent = "History লোড করা যায়নি।";
-    console.error("History error:", error);
+    history.textContent = "History loading failed.";
+    console.error(error);
   }
 }
 
-// ==================================
-// ADMIN PANEL
-// ==================================
-
+// ADMIN
 const adminPanel = document.getElementById("adminPanel");
 const adminRequests = document.getElementById("adminRequests");
 const adminNotice = document.getElementById("adminNotice");
 
-const methodNames = {
-  bkash: "bKash",
-  nagad: "Nagad",
-  binance_pay: "Binance Pay",
-  usdt_trc20: "USDT TRC20"
-};
-
 async function loadAdminRequests(quiet = false) {
   try {
-    const result = await apiRequest(
-      "/api/admin/withdrawals"
-    );
+    const result = await apiRequest("/api/admin/withdrawals");
 
     adminPanel.hidden = false;
     adminRequests.replaceChildren();
 
-    if (!result.requests.length) {
-      adminRequests.textContent = "কোনো Withdraw Request নেই।";
+    if (!result.requests || result.requests.length === 0) {
+      adminRequests.textContent = "No withdrawal requests.";
       return;
     }
 
@@ -328,15 +249,15 @@ async function loadAdminRequests(quiet = false) {
       const card = document.createElement("div");
       card.className = "admin-request";
 
-      const info = document.createElement("p");
+      const info = document.createElement("pre");
 
       info.textContent =
         "Request #" + request.id +
         "\nTelegram ID: " + request.telegram_id +
         "\nCoins: " + request.coins +
-        "\nAdmin payout: ৳" + request.payout_amount_bdt +
-        "\nMethod: " + (methodNames[request.method] || request.method) +
-        "\nPayment Details: " + request.payment_details +
+        "\nPayout: ৳" + request.payout_amount_bdt +
+        "\nMethod: " + request.method +
+        "\nPayment: " + request.payment_details +
         "\nStatus: " + request.status;
 
       card.appendChild(info);
@@ -346,17 +267,15 @@ async function loadAdminRequests(quiet = false) {
         approve.textContent = "APPROVE";
         approve.className = "action watch";
 
-        approve.addEventListener("click", () => {
+        approve.onclick = () =>
           processWithdrawal(request.id, "approved");
-        });
 
         const reject = document.createElement("button");
         reject.textContent = "REJECT";
         reject.className = "action withdraw";
 
-        reject.addEventListener("click", () => {
+        reject.onclick = () =>
           processWithdrawal(request.id, "rejected");
-        });
 
         card.appendChild(approve);
         card.appendChild(reject);
@@ -366,7 +285,7 @@ async function loadAdminRequests(quiet = false) {
     });
 
     if (!quiet) {
-      adminNotice.textContent = "Admin Requests লোড হয়েছে।";
+      adminNotice.textContent = "Requests loaded.";
     }
 
   } catch (error) {
@@ -376,33 +295,21 @@ async function loadAdminRequests(quiet = false) {
   }
 }
 
-// ==================================
-// ADMIN PROCESS REQUEST
-// ==================================
-
+// ADMIN APPROVE / REJECT
 async function processWithdrawal(requestId, status) {
-  const action = status === "approved"
-    ? "Approve"
-    : "Reject";
-
-  const confirmed = window.confirm(
-    "Request #" + requestId + " " + action + " করবেন?"
-  );
-
-  if (!confirmed) return;
+  if (!confirm("Confirm " + status + " request #" + requestId + "?")) {
+    return;
+  }
 
   adminNotice.textContent = "Processing...";
 
   try {
     await apiRequest("/api/admin/withdrawal/process", {
       request_id: requestId,
-      status: status
+      status
     });
 
-    adminNotice.textContent =
-      status === "approved"
-        ? "✅ Request Approved!"
-        : "❌ Request Rejected। Coins ফেরত দেওয়া হয়েছে।";
+    adminNotice.textContent = "Request " + status + " successfully.";
 
     await loadAdminRequests(true);
     await loadWithdrawHistory();
@@ -413,30 +320,18 @@ async function processWithdrawal(requestId, status) {
   }
 }
 
-// ==================================
-// ADMIN RELOAD BUTTON
-// ==================================
+// ADMIN RELOAD
+document.getElementById("loadAdmin").addEventListener("click", () => {
+  loadAdminRequests();
+});
 
-document.getElementById("loadAdmin").addEventListener(
-  "click",
-  () => loadAdminRequests()
-);
-
-// ==================================
 // WITHDRAW BUTTON
-// ==================================
+document.getElementById("withdraw").addEventListener("click", () => {
+  document.getElementById("withdrawCoins").focus();
 
-document.getElementById("withdraw").addEventListener(
-  "click",
-  () => {
-    document.getElementById("withdrawCoins").focus();
-    document.getElementById("withdrawNotice").textContent =
-      "Minimum 500 Coins দিয়ে Withdraw করুন।";
-  }
-);
+  document.getElementById("withdrawNotice").textContent =
+    "Minimum withdrawal: 500 Coins.";
+});
 
-// ==================================
-// START APP
-// ==================================
-
+// START
 registerUser();
