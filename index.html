@@ -1,1 +1,79 @@
-<script src="//libtl.com/sdk.js" data-zone="12603045" data-sdk="show_12603045"></script>
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090718">
+  <title>PRINCE EARNING</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <main class="app-card">
+    <div class="brand">
+      <h1>👑 PRINCE EARNING</h1>
+      <div class="emojis">💎 💰 🚀</div>
+
+      <div class="country">
+        <span id="countryFlag">🌍</span>
+        <b id="countryName">Country Detecting...</b>
+      </div>
+    </div>
+
+    <div class="coins">
+      <strong id="coinBalance">0</strong>
+      <span>YOUR COINS</span>
+    </div>
+
+    <button class="action watch" id="watchAd">
+      ▶ WATCH ADS
+    </button>
+
+    <button class="action withdraw" id="withdraw">
+      💰 WITHDRAW
+    </button>
+
+    <div class="rules">
+      🎁 Watch Ads & Earn Coins!
+    </div>
+
+    <p class="notice" id="notice">
+      Welcome to PRINCE EARNING!
+    </p>
+  </main>
+
+  <script src="https://libtl.com/sdk.js"
+    data-zone="12603045"
+    data-sdk="show_12603045"></script>
+
+  <script>
+    const notice = document.getElementById("notice");
+
+    fetch("https://ipapi.co/json/")
+      .then(response => response.json())
+      .then(data => {
+        document.getElementById("countryName").textContent =
+          data.country_name || "Unknown";
+
+        document.getElementById("countryFlag").textContent =
+          data.country_code
+            ? String.fromCodePoint(
+                ...[...data.country_code.toUpperCase()]
+                  .map(c => 127397 + c.charCodeAt(0))
+              )
+            : "🌍";
+      })
+      .catch(() => {
+        document.getElementById("countryName").textContent =
+          "Unknown";
+      });
+
+    document.getElementById("withdraw").onclick = () => {
+      notice.textContent = "Withdrawal system coming soon!";
+    };
+  </script>
+
+  <script src="app.js"></script>
+</body>
+</html>
