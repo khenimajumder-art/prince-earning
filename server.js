@@ -143,6 +143,44 @@ app.post("/api/register", async (req, res) => {
 });
 
 // ==================================
+// BALANCE REFRESH API
+// ==================================
+
+app.post("/api/balance", async (req, res) => {
+  try {
+    const user = verifyTelegramData(req.body.initData);
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid Telegram authentication"
+      });
+    }
+
+    const { data, error } = await supabase
+      .from("users")
+      .select("telegram_id, coins")
+      .eq("telegram_id", user.id)
+      .single();
+
+    if (error) throw error;
+
+    return res.json({
+      success: true,
+      coins: data.coins
+    });
+
+  } catch (error) {
+    console.error("Balance API error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Balance refresh failed"
+    });
+  }
+});
+
+// ==================================
 // MONETAG POSTBACK
 // ==================================
 
@@ -165,39 +203,26 @@ app.get("/postback", async (req, res) => {
       zone_id
     });
 
-    // Secret check
-    if (!POSTBACK_SECRET) {
-      console.error("POSTBACK ERROR: POSTBACK_SECRET missing");
-      return res.sendStatus(500);
-    }
-
-    if (
-      typeof secret !== "string" ||
-      secret !== POSTBACK_SECRET
-    ) {
+    if (!POSTBACK_SECRET || secret !== POSTBACK_SECRET) {
       console.log("POSTBACK ERROR: Wrong secret");
       return res.sendStatus(403);
     }
 
-    // Only valued rewards
     if (reward_event_type !== "valued") {
       console.log("POSTBACK IGNORED: Not valued");
       return res.sendStatus(200);
     }
 
-    // Only impression events
     if (event_type !== "impression") {
       console.log("POSTBACK IGNORED: Not impression");
       return res.sendStatus(200);
     }
 
-    // Zone check
     if (String(zone_id) !== "12603045") {
       console.log("POSTBACK ERROR: Wrong zone");
       return res.sendStatus(400);
     }
 
-    // ID validation
     if (
       typeof ymid !== "string" ||
       !/^[A-Za-z0-9_.-]{1,150}$/.test(ymid) ||
@@ -208,7 +233,6 @@ app.get("/postback", async (req, res) => {
       return res.sendStatus(400);
     }
 
-    // Apply reward through Supabase
     const { error } = await supabase.rpc("apply_ad_reward", {
       p_ymid: ymid,
       p_telegram_id: telegram_id,
@@ -221,7 +245,6 @@ app.get("/postback", async (req, res) => {
     }
 
     console.log("REWARD SUCCESS:", telegram_id, ymid);
-
     return res.sendStatus(200);
 
   } catch (error) {
