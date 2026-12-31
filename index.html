@@ -92,26 +92,57 @@
   data-zone="12603045"
   data-sdk="show_12603045"></script>
 
+<!-- Country Detection -->
 <script>
-(function () {
-  fetch("https://ipapi.co/json/")
-    .then(response => response.json())
-    .then(data => {
-      document.getElementById("countryName").textContent =
-        data.country_name || "Unknown";
+async function detectCountry() {
+  const nameElement = document.getElementById("countryName");
+  const flagElement = document.getElementById("countryFlag");
 
-      document.getElementById("countryFlag").textContent =
-        data.country_code
-          ? String.fromCodePoint(
-              ...[...data.country_code.toUpperCase()]
-                .map(c => 127397 + c.charCodeAt(0))
-            )
-          : "🌍";
-    })
-    .catch(() => {
-      document.getElementById("countryName").textContent = "Unknown";
-    });
-})();
+  nameElement.textContent = "Detecting...";
+
+  const apis = [
+    "https://ipwho.is/",
+    "https://ipapi.co/json/"
+  ];
+
+  for (const api of apis) {
+    try {
+      const response = await fetch(api);
+
+      if (!response.ok) continue;
+
+      const data = await response.json();
+
+      const countryName =
+        data.country ||
+        data.country_name;
+
+      const countryCode =
+        data.country_code ||
+        data.country_code2;
+
+      if (!countryName || !countryCode) continue;
+
+      nameElement.textContent = countryName;
+
+      flagElement.textContent = String.fromCodePoint(
+        ...countryCode.toUpperCase().split("").map(
+          char => 127397 + char.charCodeAt(0)
+        )
+      );
+
+      return;
+
+    } catch (error) {
+      console.log("Country API failed:", api);
+    }
+  }
+
+  nameElement.textContent = "Unknown";
+  flagElement.textContent = "🌍";
+}
+
+detectCountry();
 </script>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
