@@ -1,7 +1,6 @@
 
 const tg = window.Telegram?.WebApp;
-console.log("Telegram WebApp:", window.Telegram?.WebApp);
-console.log("Telegram initData:", window.Telegram?.WebApp?.initData);
+
 const notice = document.getElementById("notice");
 const coinBalance = document.getElementById("coinBalance");
 
@@ -13,16 +12,23 @@ if (tg) {
   tg.expand();
 }
 
-// Register user
+// Temporary Telegram connection test
 async function registerUser() {
-  if (!tg || !tg.initData) {
-    notice.textContent = "Telegram থেকে অ্যাপটি খুলুন।";
+  if (!tg) {
+    notice.textContent = "Telegram SDK Missing";
     return;
   }
 
-  notice.textContent = "আপনার অ্যাকাউন্ট তৈরি হচ্ছে...";
+  if (!tg.initData) {
+    notice.textContent = "Telegram Data Missing";
+    return;
+  }
+
+  notice.textContent = "Telegram Data OK";
 
   try {
+    notice.textContent = "আপনার অ্যাকাউন্ট তৈরি হচ্ছে...";
+
     const response = await fetch("/api/register", {
       method: "POST",
       headers: {
@@ -40,7 +46,6 @@ async function registerUser() {
     }
 
     currentUser = result.user;
-
     coinBalance.textContent = currentUser.coins ?? 0;
 
     notice.textContent =
@@ -48,7 +53,7 @@ async function registerUser() {
       "! আপনার অ্যাকাউন্ট প্রস্তুত।";
 
   } catch (error) {
-    console.error(error);
+    console.error("Registration error:", error);
     notice.textContent = "অ্যাকাউন্ট তৈরি হয়নি। আবার চেষ্টা করুন।";
   }
 }
@@ -61,7 +66,7 @@ document.getElementById("watchAd").addEventListener("click", async () => {
   }
 
   if (typeof window.show_12603045 !== "function") {
-    notice.textContent = "বিজ্ঞাপন এখনো প্রস্তুত হয়নি। আবার চেষ্টা করুন।";
+    notice.textContent = "বিজ্ঞাপন এখনো প্রস্তুত হয়নি।";
     return;
   }
 
@@ -80,7 +85,7 @@ document.getElementById("watchAd").addEventListener("click", async () => {
     }
 
   } catch (error) {
-    notice.textContent = "বিজ্ঞাপন দেখানো যায়নি। আবার চেষ্টা করুন।";
+    notice.textContent = "বিজ্ঞাপন দেখানো যায়নি।";
   }
 });
 
@@ -89,5 +94,5 @@ document.getElementById("withdraw").addEventListener("click", () => {
   notice.textContent = "Withdrawal system coming soon!";
 });
 
-// Start registration
+// Start
 registerUser();
