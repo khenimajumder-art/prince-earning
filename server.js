@@ -1,78 +1,183 @@
 
 const express = require("express");
+const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 const { Telegraf } = require("telegraf");
 
 const app = express();
-
 const PORT = process.env.PORT || 3000;
 
-app.get("/", (req, res) => {
-  res.sendFile(__dirname + "/index.html");
-});
+app.use(express.json());
 
-app.get("/health", (req, res) => {
-  res.json({ status: "OK", app: "PRINCE EARNING" });
-});
-
-if (
-  process.env.SUPABASE_URL &&
+const supabase = createClient(
+  process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
-) {
-  const supabase = createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-  );
+);
 
-  app.get("/postback", async (req, res) => {
-    try {
-      const {
-        secret,
-        ymid,
-        telegram_id,
-        reward_event_type,
-        event_type,
-        zone_id
-      } = req.query;
+const BOT_TOKEN = process.env.BOT_TOKEN;
+const WEB_APP_URL =
+  process.env.WEB_APP_URL ||
+  "https://prince-earning.onrender.com";
 
-      if (!process.env.POSTBACK_SECRET ||
-          secret !== process.env.POSTBACK_SECRET) {
-        return res.sendStatus(403);
-      }
+// Telegram WebApp authentication
+function verifyTelegramData(initData) {
+  if (!BOT_TOKEN || !initData) return null;
 
-      if (
-        reward_event_type !== "valued" ||
-        event_type !== "impression" ||
-        String(zone_id) !== "12603045" ||
-        !ymid ||
-        !telegram_id
-      ) {
-        return res.sendStatus(200);
-      }
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
 
-      const { error } = await supabase.rpc("apply_ad_reward", {
-        p_ymid: ymid,
-        p_telegram_id: telegram_id,
-        p_coins: 1
-      });
+    if (!hash) return null;
 
-      if (error) {
-        console.error("Reward error:", error.message);
-        return res.sendStatus(500);
-      }
+    params.delete("hash");
 
-      res.sendStatus(200);
-    } catch (error) {
-      console.error(error);
-      res.sendStatus(500);
-    }
-  });
+    const dataCheckString = [...params.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => `${key}=${value}`)
+      .join("\n");
+
+    const secretKey = crypto
+      .createHmac("sha256", "WebAppData")
+      .update(BOT_TOKEN)
+      .digest();
+
+    const calculatedHash = crypto
+      .createHmac("sha256", secretKey)
+      .update(dataCheckString)
+      .digest("hex");
+
+    const received = Buffer.from(hash, "hex");
+    const calculated = Buffer.from(calculatedHash, "hex");
+
+    if (
+      received.length !== calculated.length ||
+      !crypto.timingSafeEqual(received, calculated)
+    ) return null;
+
+    const authDate = Number(params.get("auth_date"));
+
+    if (
+      !Number.isFinite(authDate) ||
+      Math.abs(Date.now() / 1000 - authDate) > 86400
+    ) return null;
+
+    const user = JSON.parse(params.get("user") || "null");
+
+    if (!user || !user.id) return null;
+
+    return user;
+  } catch (error) {
+    console.error("Telegram verification error:", error.message);
+    return null;
+  }
 }
 
-app.use(express.static(__dirname));
+// Health check
+app.get("/health", (req, res) => {
+  res.json({
+    status: "OK",
+    app: "PRINCE EARNING"
+  });
+});
 
-if (process.env.BOT_TOKEN) {
-  const bot = new Telegraf(process.env.BOT_TOKEN.trim());
+// Register Telegram user
+app.post("/api/register", async (req, res) => {
+  try {
+    const user = verifyTelegramData(req.body.initData);
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid Telegram authentication"
+      });
+    }
+
+    const { data, error } = await supabase
+      .from("users")
+      .upsert(
+        {
+          telegram_id: user.id,
+          username: user.username || null,
+          first_name: user.first_name || null
+        },
+        {
+          onConflict: "telegram_id",
+          ignoreDuplicates: false
+        }
+      )
+      .select("telegram_id, username, first_name, coins")
+      .single();
+
+    if (error) throw error;
+
+    res.json({
+      success: true,
+      user: data
+    });
+
+  } catch (error) {
+    console.error("Registration error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      message: "Registration failed"
+    });
+  }
+});
+
+// Ad reward postback
+app.get("/postback", async (req, res) => {
+  try {
+    const {
+      secret,
+      ymid,
+      telegram_id,
+      reward_event_type,
+      event_type,
+      zone_id
+    } = req.query;
+
+    if (
+      !process.env.POSTBACK_SECRET ||
+      secret !== process.env.POSTBACK_SECRET
+    ) {
+      return res.sendStatus(403);
+    }
+
+    if (
+      reward_event_type !== "valued" ||
+      event_type !== "impression" ||
+      String(zone_id) !== "12603045" ||
+      !ymid ||
+      !/^[A-Za-z0-9_.-]{1,150}$/.test(ymid) ||
+      !telegram_id ||
+      !/^[0-9]{1,20}$/.test(telegram_id)
+    ) {
+      return res.sendStatus(200);
+    }
+
+    const { error } = await supabase.rpc("apply_ad_reward", {
+      p_ymid: ymid,
+      p_telegram_id: telegram_id,
+      p_coins: 1
+    });
+
+    if (error) {
+      console.error("Reward error:", error.message);
+      return res.sendStatus(500);
+    }
+
+    res.sendStatus(200);
+
+  } catch (error) {
+    console.error(error);
+    res.sendStatus(500);
+  }
+});
+
+// Telegram bot
+if (BOT_TOKEN) {
+  const bot = new Telegraf(BOT_TOKEN.trim());
 
   bot.start(async (ctx) => {
     await ctx.reply(
@@ -82,10 +187,7 @@ if (process.env.BOT_TOKEN) {
           inline_keyboard: [[
             {
               text: "🚀 Open PRINCE EARNING",
-              web_app: {
-                url: process.env.WEB_APP_URL ||
-                  "https://prince-earning.onrender.com"
-              }
+              web_app: { url: WEB_APP_URL }
             }
           ]]
         }
@@ -93,19 +195,25 @@ if (process.env.BOT_TOKEN) {
     );
   });
 
-  bot.catch((err) => {
-    console.error("Telegram error:", err);
+  bot.catch((error) => {
+    console.error("Telegram error:", error);
   });
 
   bot.launch()
     .then(() => console.log("PRINCE EARNING BOT STARTED"))
-    .catch((err) => console.error("BOT START ERROR:", err.message));
+    .catch((error) =>
+      console.error("BOT START ERROR:", error.message)
+    );
 
   process.once("SIGINT", () => bot.stop("SIGINT"));
   process.once("SIGTERM", () => bot.stop("SIGTERM"));
+
 } else {
   console.error("BOT_TOKEN MISSING");
 }
+
+// Static files
+app.use(express.static(__dirname));
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log("PRINCE EARNING SERVER RUNNING:", PORT);
