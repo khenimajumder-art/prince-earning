@@ -48,7 +48,7 @@
     data-sdk="show_12603045"></script>
 
   <script>
-   const countryNotice = document.getElementById("notice");
+    const countryNotice = document.getElementById("notice");
 
     fetch("https://ipapi.co/json/")
       .then(response => response.json())
@@ -65,14 +65,16 @@
             : "🌍";
       })
       .catch(() => {
-        document.getElementById("countryName").textContent =
-          "Unknown";
+        document.getElementById("countryName").textContent = "Unknown";
       });
 
     document.getElementById("withdraw").onclick = () => {
-     countryNotice.textContent = "Withdrawal system coming soon!";
+      countryNotice.textContent = "Withdrawal system coming soon!";
+    };
   </script>
 
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="app.js"></script>
+
 </body>
 </html>
