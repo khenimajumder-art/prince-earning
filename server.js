@@ -19,7 +19,10 @@ const WEB_APP_URL =
   process.env.WEB_APP_URL ||
   "https://prince-earning.onrender.com";
 
-// Telegram WebApp authentication
+// ==================================
+// TELEGRAM AUTHENTICATION
+// ==================================
+
 function verifyTelegramData(initData) {
   if (!BOT_TOKEN || !initData) return null;
 
@@ -52,27 +55,35 @@ function verifyTelegramData(initData) {
     if (
       received.length !== calculated.length ||
       !crypto.timingSafeEqual(received, calculated)
-    ) return null;
+    ) {
+      return null;
+    }
 
     const authDate = Number(params.get("auth_date"));
 
     if (
       !Number.isFinite(authDate) ||
       Math.abs(Date.now() / 1000 - authDate) > 86400
-    ) return null;
+    ) {
+      return null;
+    }
 
     const user = JSON.parse(params.get("user") || "null");
 
     if (!user || !user.id) return null;
 
     return user;
+
   } catch (error) {
     console.error("Telegram verification error:", error.message);
     return null;
   }
 }
 
-// Health check
+// ==================================
+// HEALTH CHECK
+// ==================================
+
 app.get("/health", (req, res) => {
   res.json({
     status: "OK",
@@ -80,7 +91,10 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Register Telegram user
+// ==================================
+// USER REGISTRATION
+// ==================================
+
 app.post("/api/register", async (req, res) => {
   try {
     const user = verifyTelegramData(req.body.initData);
@@ -101,14 +115,15 @@ app.post("/api/register", async (req, res) => {
           first_name: user.first_name || null
         },
         {
-          onConflict: "telegram_id",
-          ignoreDuplicates: false
+          onConflict: "telegram_id"
         }
       )
       .select("telegram_id, username, first_name, coins")
       .single();
 
     if (error) throw error;
+
+    console.log("USER REGISTERED:", user.id);
 
     res.json({
       success: true,
@@ -125,7 +140,10 @@ app.post("/api/register", async (req, res) => {
   }
 });
 
-// Ad reward postback
+// ==================================
+// MONETAG POSTBACK
+// ==================================
+
 app.get("/postback", async (req, res) => {
   try {
     const {
@@ -137,23 +155,45 @@ app.get("/postback", async (req, res) => {
       zone_id
     } = req.query;
 
+    console.log("POSTBACK RECEIVED:", {
+      ymid,
+      telegram_id,
+      reward_event_type,
+      event_type,
+      zone_id
+    });
+
     if (
       !process.env.POSTBACK_SECRET ||
       secret !== process.env.POSTBACK_SECRET
     ) {
+      console.log("POSTBACK ERROR: Wrong secret");
       return res.sendStatus(403);
     }
 
+    if (reward_event_type !== "valued") {
+      console.log("POSTBACK IGNORED: Not valued");
+      return res.sendStatus(200);
+    }
+
+    if (event_type !== "impression") {
+      console.log("POSTBACK IGNORED: Not impression");
+      return res.sendStatus(200);
+    }
+
+    if (String(zone_id) !== "12603045") {
+      console.log("POSTBACK ERROR: Wrong zone");
+      return res.sendStatus(400);
+    }
+
     if (
-      reward_event_type !== "valued" ||
-      event_type !== "impression" ||
-      String(zone_id) !== "12603045" ||
       !ymid ||
       !/^[A-Za-z0-9_.-]{1,150}$/.test(ymid) ||
       !telegram_id ||
       !/^[0-9]{1,20}$/.test(telegram_id)
     ) {
-      return res.sendStatus(200);
+      console.log("POSTBACK ERROR: Invalid ID");
+      return res.sendStatus(400);
     }
 
     const { error } = await supabase.rpc("apply_ad_reward", {
@@ -163,19 +203,24 @@ app.get("/postback", async (req, res) => {
     });
 
     if (error) {
-      console.error("Reward error:", error.message);
+      console.error("REWARD DATABASE ERROR:", error.message);
       return res.sendStatus(500);
     }
 
-    res.sendStatus(200);
+    console.log("REWARD SUCCESS:", telegram_id);
+
+    return res.sendStatus(200);
 
   } catch (error) {
-    console.error(error);
-    res.sendStatus(500);
+    console.error("POSTBACK SERVER ERROR:", error.message);
+    return res.sendStatus(500);
   }
 });
 
-// Telegram bot
+// ==================================
+// TELEGRAM BOT
+// ==================================
+
 if (BOT_TOKEN) {
   const bot = new Telegraf(BOT_TOKEN.trim());
 
@@ -201,9 +246,9 @@ if (BOT_TOKEN) {
 
   bot.launch()
     .then(() => console.log("PRINCE EARNING BOT STARTED"))
-    .catch((error) =>
-      console.error("BOT START ERROR:", error.message)
-    );
+    .catch((error) => {
+      console.error("BOT START ERROR:", error.message);
+    });
 
   process.once("SIGINT", () => bot.stop("SIGINT"));
   process.once("SIGTERM", () => bot.stop("SIGTERM"));
@@ -212,8 +257,15 @@ if (BOT_TOKEN) {
   console.error("BOT_TOKEN MISSING");
 }
 
-// Static files
+// ==================================
+// STATIC FILES
+// ==================================
+
 app.use(express.static(__dirname));
+
+// ==================================
+// START SERVER
+// ==================================
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log("PRINCE EARNING SERVER RUNNING:", PORT);
