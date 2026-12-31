@@ -3,9 +3,10 @@ const tg = window.Telegram?.WebApp;
 
 const notice = document.getElementById("notice");
 const coinBalance = document.getElementById("coinBalance");
+const watchButton = document.getElementById("watchAd");
 
 let currentUser = null;
-let balanceRefreshTimer = null;
+let isWatchingAd = false;
 
 if (tg) {
   tg.ready();
@@ -13,13 +14,18 @@ if (tg) {
 }
 
 // ==================================
-// REFRESH COIN BALANCE
+// REGISTER USER
 // ==================================
 
-async function refreshBalance() {
-  if (!tg?.initData) return false;
+async function registerUser() {
+  if (!tg || !tg.initData) {
+    notice.textContent = "Telegram থেকে অ্যাপটি খুলুন।";
+    return;
+  }
 
   try {
+    notice.textContent = "আপনার অ্যাকাউন্ট লোড হচ্ছে...";
+
     const response = await fetch("/api/register", {
       method: "POST",
       headers: {
@@ -33,83 +39,95 @@ async function refreshBalance() {
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-      throw new Error(result.message || "Balance refresh failed");
+      throw new Error(result.message || "Registration failed");
     }
 
     currentUser = result.user;
     coinBalance.textContent = currentUser.coins ?? 0;
 
-    return true;
+    notice.textContent =
+      "স্বাগতম " +
+      (currentUser.first_name || "User") +
+      "! আপনার অ্যাকাউন্ট প্রস্তুত।";
+
+  } catch (error) {
+    console.error("Registration error:", error);
+    notice.textContent = "অ্যাকাউন্ট লোড হয়নি। আবার চেষ্টা করুন।";
+  }
+}
+
+// ==================================
+// REFRESH COIN BALANCE
+// ==================================
+
+async function refreshBalance() {
+  if (!tg || !tg.initData) return null;
+
+  try {
+    const response = await fetch("/api/balance", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        initData: tg.initData
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Balance failed");
+    }
+
+    coinBalance.textContent = result.coins;
+    currentUser.coins = result.coins;
+
+    return result.coins;
 
   } catch (error) {
     console.error("Balance refresh error:", error);
-    return false;
+    return null;
   }
 }
 
 // ==================================
-// AUTO CHECK AFTER AD
+// WAIT FOR REWARD
 // ==================================
 
-function startBalanceRefresh() {
-  if (balanceRefreshTimer) {
-    clearInterval(balanceRefreshTimer);
-  }
-
-  let attempts = 0;
-
-  balanceRefreshTimer = setInterval(async () => {
-    attempts++;
-
-    const success = await refreshBalance();
-
-    if (success) {
-      notice.textContent =
-        "আপনার Coin Balance আপডেট হয়েছে: " +
-        (currentUser.coins ?? 0);
-    }
-
-    if (attempts >= 12) {
-      clearInterval(balanceRefreshTimer);
-      balanceRefreshTimer = null;
-    }
-
-  }, 5000);
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-// ==================================
-// USER REGISTRATION
-// ==================================
+async function checkReward(previousCoins) {
+  notice.textContent = "রিওয়ার্ড যাচাই হচ্ছে...";
 
-async function registerUser() {
-  if (!tg) {
-    notice.textContent = "Telegram SDK Missing";
-    return;
+  for (let i = 0; i < 20; i++) {
+    await wait(3000);
+
+    const newCoins = await refreshBalance();
+
+    if (
+      newCoins !== null &&
+      newCoins > previousCoins
+    ) {
+      notice.textContent = "🎉 অভিনন্দন! ১টি Coin যোগ হয়েছে।";
+      return true;
+    }
   }
 
-  if (!tg.initData) {
-    notice.textContent = "Telegram Data Missing";
-    return;
-  }
+  notice.textContent =
+    "রিওয়ার্ড এখনো আসেনি। কিছুক্ষণ পর আবার Balance দেখুন।";
 
-  notice.textContent = "আপনার অ্যাকাউন্ট তৈরি হচ্ছে...";
-
-  const success = await refreshBalance();
-
-  if (success) {
-    notice.textContent =
-      "স্বাগতম " + (currentUser.first_name || "User") +
-      "! আপনার অ্যাকাউন্ট প্রস্তুত।";
-  } else {
-    notice.textContent = "অ্যাকাউন্ট তৈরি হয়নি। আবার চেষ্টা করুন।";
-  }
+  return false;
 }
 
 // ==================================
 // WATCH ADS
 // ==================================
 
-document.getElementById("watchAd").addEventListener("click", async () => {
+watchButton.addEventListener("click", async () => {
+  if (isWatchingAd) return;
 
   if (!currentUser) {
     notice.textContent = "আগে আপনার অ্যাকাউন্ট তৈরি করুন।";
@@ -121,25 +139,28 @@ document.getElementById("watchAd").addEventListener("click", async () => {
     return;
   }
 
+  isWatchingAd = true;
+  watchButton.disabled = true;
+
+  const previousCoins = Number(currentUser.coins || 0);
+
   notice.textContent = "বিজ্ঞাপন লোড হচ্ছে...";
 
   try {
-    const result = await window.show_12603045({
+    await window.show_12603045({
       ymid: "watch_" + Date.now(),
       requestVar: "watch_ad"
     });
 
-    if (result?.reward_event_type === "valued") {
-      notice.textContent = "বিজ্ঞাপন সম্পন্ন। Coin যাচাই হচ্ছে...";
-    } else {
-      notice.textContent = "রিওয়ার্ড এখনো নিশ্চিত হয়নি।";
-    }
-
-    startBalanceRefresh();
+    await checkReward(previousCoins);
 
   } catch (error) {
     console.error("Ad error:", error);
-    notice.textContent = "বিজ্ঞাপন দেখানো যায়নি।";
+    notice.textContent = "বিজ্ঞাপন দেখানো যায়নি। আবার চেষ্টা করুন।";
+
+  } finally {
+    isWatchingAd = false;
+    watchButton.disabled = false;
   }
 });
 
@@ -152,7 +173,7 @@ document.getElementById("withdraw").addEventListener("click", () => {
 });
 
 // ==================================
-// START
+// START APP
 // ==================================
 
 registerUser();
