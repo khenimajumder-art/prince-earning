@@ -22,9 +22,9 @@ const WEB_APP_URL =
   process.env.WEB_APP_URL ||
   "https://prince-earning.onrender.com";
 
-// ==================================
+const MONETAG_ZONE_ID = "3650259";
+
 // TELEGRAM AUTHENTICATION
-// ==================================
 
 function verifyTelegramData(initData) {
   if (!BOT_TOKEN || !initData) return null;
@@ -91,9 +91,7 @@ function isAdmin(user) {
   );
 }
 
-// ==================================
 // HEALTH CHECK
-// ==================================
 
 app.get("/health", (req, res) => {
   res.json({
@@ -102,9 +100,7 @@ app.get("/health", (req, res) => {
   });
 });
 
-// ==================================
 // USER REGISTRATION
-// ==================================
 
 app.post("/api/register", async (req, res) => {
   try {
@@ -147,9 +143,7 @@ app.post("/api/register", async (req, res) => {
   }
 });
 
-// ==================================
 // BALANCE API
-// ==================================
 
 app.post("/api/balance", async (req, res) => {
   try {
@@ -185,9 +179,7 @@ app.post("/api/balance", async (req, res) => {
   }
 });
 
-// ==================================
 // MONETAG POSTBACK
-// ==================================
 
 app.get("/postback", async (req, res) => {
   try {
@@ -220,7 +212,7 @@ app.get("/postback", async (req, res) => {
       return res.sendStatus(200);
     }
 
-    if (String(zone_id) !== "12603045") {
+    if (String(zone_id) !== MONETAG_ZONE_ID) {
       return res.sendStatus(400);
     }
 
@@ -253,9 +245,7 @@ app.get("/postback", async (req, res) => {
   }
 });
 
-// ==================================
 // USER WITHDRAW REQUEST
-// ==================================
 
 app.post("/api/withdraw", async (req, res) => {
   try {
@@ -332,9 +322,7 @@ app.post("/api/withdraw", async (req, res) => {
   }
 });
 
-// ==================================
 // USER WITHDRAW HISTORY
-// ==================================
 
 app.post("/api/withdraw/history", async (req, res) => {
   try {
@@ -371,9 +359,7 @@ app.post("/api/withdraw/history", async (req, res) => {
   }
 });
 
-// ==================================
 // ADMIN: VIEW WITHDRAW REQUESTS
-// ==================================
 
 app.post("/api/admin/withdrawals", async (req, res) => {
   try {
@@ -418,9 +404,7 @@ app.post("/api/admin/withdrawals", async (req, res) => {
   }
 });
 
-// ==================================
 // ADMIN: APPROVE OR REJECT
-// ==================================
 
 app.post("/api/admin/withdrawal/process", async (req, res) => {
   try {
@@ -474,9 +458,7 @@ app.post("/api/admin/withdrawal/process", async (req, res) => {
   }
 });
 
-// ==================================
 // TELEGRAM BOT
-// ==================================
 
 if (BOT_TOKEN) {
   const bot = new Telegraf(BOT_TOKEN.trim());
@@ -514,15 +496,11 @@ if (BOT_TOKEN) {
   console.error("BOT_TOKEN MISSING");
 }
 
-// ==================================
 // STATIC FILES
-// ==================================
 
 app.use(express.static(__dirname));
 
-// ==================================
 // START SERVER
-// ==================================
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log("PRINCE EARNING SERVER RUNNING:", PORT);
