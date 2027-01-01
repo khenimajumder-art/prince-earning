@@ -81,13 +81,29 @@ async function refreshBalance() {
   }
 }
 
-// WATCH ADS
+// WAIT
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+// WAIT FOR MONETAG SDK
+async function waitForMonetagSdk(timeout = 20000) {
+  const started = Date.now();
+
+  while (Date.now() - started < timeout) {
+    if (typeof window.show_3650259 === "function") {
+      return true;
+    }
+
+    await wait(250);
+  }
+
+  return false;
+}
+
+// CHECK REWARD
 async function checkReward(previousCoins) {
-  notice.textContent = "Reward checking...";
+  notice.textContent = "Checking your reward...";
 
   for (let i = 0; i < 20; i++) {
     await wait(3000);
@@ -96,20 +112,19 @@ async function checkReward(previousCoins) {
 
     if (coins !== null && coins > previousCoins) {
       notice.textContent = "🎉 Coin added successfully!";
-      return;
+      return true;
     }
   }
 
   notice.textContent =
-    "Reward not received yet. Check balance later.";
+    "Reward is still processing. Please check balance later.";
+
+  return false;
 }
 
+// WATCH ADS
 watchButton.addEventListener("click", async () => {
-  if (!currentUser || isWatchingAd) return;
-
-  // NEW MONETAG ZONE
-  if (typeof window.show_3650259 !== "function") {
-    notice.textContent = "Ad is not ready. Try again.";
+  if (!currentUser || isWatchingAd) {
     return;
   }
 
@@ -118,19 +133,37 @@ watchButton.addEventListener("click", async () => {
 
   const previousCoins = Number(currentUser.coins || 0);
 
-  notice.textContent = "Loading advertisement...";
+  notice.textContent = "Preparing advertisement...";
 
   try {
-    await window.show_3650259({
-      ymid: "watch_" + Date.now(),
+    const ready = await waitForMonetagSdk();
+
+    if (!ready) {
+      throw new Error("Monetag SDK not loaded. Check index.html.");
+    }
+
+    notice.textContent = "Loading advertisement...";
+
+    const ymid =
+      "watch_" +
+      Date.now() +
+      "_" +
+      Math.random().toString(36).slice(2, 9);
+
+    const result = await window.show_3650259({
+      ymid: ymid,
       requestVar: "watch_ad"
     });
+
+    console.log("Monetag result:", result);
 
     await checkReward(previousCoins);
 
   } catch (error) {
-    console.error(error);
-    notice.textContent = "Advertisement failed.";
+    console.error("Advertisement error:", error);
+
+    notice.textContent =
+      "Advertisement failed: " + error.message;
 
   } finally {
     isWatchingAd = false;
@@ -146,6 +179,7 @@ document.getElementById("withdraw").addEventListener("click", () => {
 
   if (!section.hidden) {
     document.getElementById("withdrawCoins").focus();
+
     document.getElementById("withdrawNotice").textContent =
       "Minimum withdrawal: 500 Coins.";
   }
