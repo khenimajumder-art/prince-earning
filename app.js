@@ -8,7 +8,7 @@ const watchButton = document.getElementById("watchAd");
 let currentUser = null;
 let isWatchingAd = false;
 
-// Telegram
+// TELEGRAM
 if (tg) {
   tg.ready();
   tg.expand();
@@ -107,7 +107,8 @@ async function checkReward(previousCoins) {
 watchButton.addEventListener("click", async () => {
   if (!currentUser || isWatchingAd) return;
 
-  if (typeof window.show_12603045 !== "function") {
+  // NEW MONETAG ZONE
+  if (typeof window.show_3650259 !== "function") {
     notice.textContent = "Ad is not ready. Try again.";
     return;
   }
@@ -120,7 +121,7 @@ watchButton.addEventListener("click", async () => {
   notice.textContent = "Loading advertisement...";
 
   try {
-    await window.show_12603045({
+    await window.show_3650259({
       ymid: "watch_" + Date.now(),
       requestVar: "watch_ad"
     });
@@ -145,7 +146,6 @@ document.getElementById("withdraw").addEventListener("click", () => {
 
   if (!section.hidden) {
     document.getElementById("withdrawCoins").focus();
-
     document.getElementById("withdrawNotice").textContent =
       "Minimum withdrawal: 500 Coins.";
   }
